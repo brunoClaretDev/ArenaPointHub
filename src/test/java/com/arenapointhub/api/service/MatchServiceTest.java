@@ -2031,7 +2031,64 @@ class MatchServiceTest {
 
         verify(matchRepository, never()).save(any(Match.class));
     }
+    
+    @Test
+    void shouldNotChangeMatchFromInProgressToScheduledUsingUpdateMatch() {
+        Player player1 = createPlayer(1L, "Player 1");
+        Player player2 = createPlayer(2L, "Player 2");
 
+        Match match = createMatch(
+                10L, category, player1, player2,
+                MatchPhase.GROUP, MatchStatus.IN_PROGRESS, 1, 0);
+
+        MatchRequestDTO dto = createMatchRequest(CATEGORY_ID, 1L, 2L);
+        dto.setStatus(MatchStatus.SCHEDULED);
+
+        mockMatchLookup(10L, match);
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> matchService.updateMatch(
+                        10L,
+                        dto,
+                        ADMINISTRATOR_ID));
+
+        assertEquals(
+                "Transição de status não permitida: IN_PROGRESS para SCHEDULED.",
+                exception.getMessage());
+
+        verify(matchRepository, never()).save(any(Match.class));
+    }
+    
+    @Test
+    void shouldNotChangeMatchFromInProgressToScheduledUsingUpdateScore() {
+        Player player1 = createPlayer(1L, "Player 1");
+        Player player2 = createPlayer(2L, "Player 2");
+
+        Match match = createMatch(
+                10L, category, player1, player2,
+                MatchPhase.GROUP, MatchStatus.IN_PROGRESS, 1, 0);
+
+        MatchScoreUpdateDTO dto = new MatchScoreUpdateDTO(
+                2,
+                1,
+                MatchStatus.SCHEDULED);
+
+        mockMatchLookup(10L, match);
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> matchService.updateScore(
+                        10L,
+                        dto,
+                        ADMINISTRATOR_ID));
+
+        assertEquals(
+                "Transição de status não permitida: IN_PROGRESS para SCHEDULED.",
+                exception.getMessage());
+
+        verify(matchRepository, never()).save(any(Match.class));
+    }
     private void mockAvailableSchedule() {
         when(matchRepository.existsByTableOrCourtAndScheduledTimeAndStatusNot(
                 "Mesa 1",

@@ -240,6 +240,10 @@ public class MatchService {
                 : match.getStatus();
 
         ensureWalkoverUsesDedicatedFlow(requestedStatus);
+        
+        ensureValidStatusTransition(
+                match.getStatus(),
+                requestedStatus);
 
         if (requestedStatus == MatchStatus.FINISHED) {
             validateFinishedScore(match, scorePlayer1, scorePlayer2);
@@ -341,6 +345,12 @@ public class MatchService {
         Match match = findMatch(id, administratorId);
         ensureMatchCanBeEdited(match);
         ensureWalkoverUsesDedicatedFlow(dto.getStatus());
+        
+        if (dto.getStatus() != null) {
+            ensureValidStatusTransition(
+                    match.getStatus(),
+                    dto.getStatus());
+        }
 
         if (dto.getScorePlayer1() != null) {
             match.setScorePlayer1(dto.getScorePlayer1());
@@ -597,6 +607,32 @@ public class MatchService {
         if (requestedStatus == MatchStatus.WO) {
             throw new BusinessException(
                     "Registre o W.O. pelo fluxo específico de registro de W.O.");
+        }
+    }
+    
+    private void ensureValidStatusTransition(
+            MatchStatus currentStatus,
+            MatchStatus requestedStatus) {
+
+        if (requestedStatus == null || currentStatus == requestedStatus) {
+            return;
+        }
+
+        boolean isValidTransition = switch (currentStatus) {
+            case SCHEDULED -> requestedStatus == MatchStatus.IN_PROGRESS
+                    || requestedStatus == MatchStatus.FINISHED
+                    || requestedStatus == MatchStatus.CANCELED;
+
+            case IN_PROGRESS -> requestedStatus == MatchStatus.FINISHED
+                    || requestedStatus == MatchStatus.CANCELED;
+
+            case FINISHED, CANCELED, WO -> false;
+        };
+
+        if (!isValidTransition) {
+            throw new BusinessException(
+                    "Transição de status não permitida: "
+                            + currentStatus + " para " + requestedStatus + ".");
         }
     }
 
