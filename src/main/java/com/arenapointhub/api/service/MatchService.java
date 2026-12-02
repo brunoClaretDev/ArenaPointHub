@@ -235,12 +235,18 @@ public class MatchService {
                     "Os placares não podem ser negativos.");
         }
 
-        MatchStatus requestedStatus = dto.getStatus() != null
-                ? dto.getStatus()
-                : match.getStatus();
+        MatchStatus requestedStatus;
+
+        if (dto.getStatus() != null) {
+            requestedStatus = dto.getStatus();
+        } else if (match.getStatus() == MatchStatus.SCHEDULED) {
+            requestedStatus = MatchStatus.IN_PROGRESS;
+        } else {
+            requestedStatus = match.getStatus();
+        }
 
         ensureWalkoverUsesDedicatedFlow(requestedStatus);
-        
+
         ensureValidStatusTransition(
                 match.getStatus(),
                 requestedStatus);
@@ -352,6 +358,9 @@ public class MatchService {
                     dto.getStatus());
         }
 
+        boolean scoreWasUpdated = dto.getScorePlayer1() != null
+                || dto.getScorePlayer2() != null;
+
         if (dto.getScorePlayer1() != null) {
             match.setScorePlayer1(dto.getScorePlayer1());
         }
@@ -360,10 +369,12 @@ public class MatchService {
             match.setScorePlayer2(dto.getScorePlayer2());
         }
 
-
-		if (dto.getStatus() != null) {
-		    match.setStatus(dto.getStatus());
-		}
+        if (dto.getStatus() != null) {
+            match.setStatus(dto.getStatus());
+        } else if (scoreWasUpdated
+                && match.getStatus() == MatchStatus.SCHEDULED) {
+            match.setStatus(MatchStatus.IN_PROGRESS);
+        }
 		
 		if (match.getScorePlayer1() < 0
 		        || match.getScorePlayer2() < 0) {
