@@ -69,6 +69,8 @@ public class GroupService {
                 throw new BusinessException(
                         "Um ou mais jogadores informados não foram encontrados.");
             }
+            
+            validatePlayersRegisteredInCategory(players, category);
 
             for (Long playerId : dto.getPlayerIds()) {
                 boolean alreadyInAnotherGroup =
@@ -133,6 +135,8 @@ public class GroupService {
                 throw new BusinessException(
                         "Um ou mais jogadores informados não foram encontrados.");
             }
+            
+            validatePlayersRegisteredInCategory(players, category);
 
             for (Long playerId : dto.getPlayerIds()) {
                 boolean alreadyInAnotherGroup =
@@ -428,6 +432,26 @@ public class GroupService {
         groupRepository.save(group);
     }
 
+    private void validatePlayersRegisteredInCategory(
+            List<Player> players,
+            Category category) {
+
+        List<Player> registeredPlayers = category.getPlayers();
+
+        for (Player player : players) {
+            boolean isRegistered = registeredPlayers != null
+                    && registeredPlayers.stream()
+                            .anyMatch(registeredPlayer ->
+                                    registeredPlayer.getId().equals(player.getId()));
+
+            if (!isRegistered) {
+                throw new BusinessException(
+                        "O jogador com ID " + player.getId()
+                                + " não está inscrito nesta categoria.");
+            }
+        }
+    }
+    
     private GroupResponseDTO mapToResponseDTO(Group entity) {
         GroupResponseDTO dto = new GroupResponseDTO();
 

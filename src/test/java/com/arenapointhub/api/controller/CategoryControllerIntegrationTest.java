@@ -978,110 +978,126 @@ class CategoryControllerIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
     
-    @Test
-    void shouldRejectGeneratingPlayoffsWhenNotEnoughQualifiedPlayers() throws Exception {
 
-        String tournamentJson = """
-                {
-                    "name": "Torneio Playoffs Insuficientes"
-                }
-                """;
+	@Test
+	void shouldRejectGeneratingPlayoffsWhenNotEnoughQualifiedPlayers() throws Exception {
+	
+	    String tournamentJson = """
+	            {
+	                "name": "Torneio Playoffs Insuficientes"
+	            }
+	            """;
+	
+	    String tournamentResponse = mockMvc.perform(
+	            post("/api/tournaments")
+	                    .contentType(MediaType.APPLICATION_JSON)
+	                    .content(tournamentJson))
+	            .andExpect(status().isCreated())
+	            .andReturn()
+	            .getResponse()
+	            .getContentAsString();
+	
+	    Long tournamentId = ((Number) JsonPath.read(
+	            tournamentResponse, "$.id")).longValue();
+	
+	    String categoryJson = """
+	            {
+	                "name": "Categoria Playoffs Insuficientes",
+	                "type": "AGE",
+	                "minAge": 10,
+	                "maxAge": 30,
+	                "setsToWinMatch": 2,
+	                "tournamentId": %d
+	            }
+	            """.formatted(tournamentId);
+	
+	    String categoryResponse = mockMvc.perform(
+	            post("/api/categories")
+	                    .contentType(MediaType.APPLICATION_JSON)
+	                    .content(categoryJson))
+	            .andExpect(status().isCreated())
+	            .andReturn()
+	            .getResponse()
+	            .getContentAsString();
+	
+	    Long categoryId = ((Number) JsonPath.read(
+	            categoryResponse, "$.id")).longValue();
+	
+	    String player1Json = """
+	            {
+	                "name": "Jogador Playoff Um",
+	                "email": "playoff.um@test.com",
+	                "birthDate": "2000-05-15"
+	            }
+	            """;
+	
+	    String player1Response = mockMvc.perform(
+	            post("/api/players")
+	                    .contentType(MediaType.APPLICATION_JSON)
+	                    .content(player1Json))
+	            .andExpect(status().isCreated())
+	            .andReturn()
+	            .getResponse()
+	            .getContentAsString();
+	
+	    Long player1Id = ((Number) JsonPath.read(
+	            player1Response, "$.id")).longValue();
+	
+	    String player2Json = """
+	            {
+	                "name": "Jogador Playoff Dois",
+	                "email": "playoff.dois@test.com",
+	                "birthDate": "2000-06-20"
+	            }
+	            """;
+	
+	    String player2Response = mockMvc.perform(
+	            post("/api/players")
+	                    .contentType(MediaType.APPLICATION_JSON)
+	                    .content(player2Json))
+	            .andExpect(status().isCreated())
+	            .andReturn()
+	            .getResponse()
+	            .getContentAsString();
+	
+	    Long player2Id = ((Number) JsonPath.read(
+	            player2Response, "$.id")).longValue();
+	
+	    // Inscreve os jogadores na categoria antes de adicioná-los ao grupo.
+	    mockMvc.perform(
+	            post("/api/categories/{categoryId}/players/{playerId}",
+	                    categoryId, player1Id))
+	            .andExpect(status().isCreated());
+	
+	    mockMvc.perform(
+	            post("/api/categories/{categoryId}/players/{playerId}",
+	                    categoryId, player2Id))
+	            .andExpect(status().isCreated());
+	
+	    String groupJson = """
+	            {
+	                "name": "Grupo A",
+	                "categoryId": %d,
+	                "playerIds": [%d, %d]
+	            }
+	            """.formatted(categoryId, player1Id, player2Id);
+	
+	    mockMvc.perform(
+	            post("/api/groups")
+	                    .contentType(MediaType.APPLICATION_JSON)
+	                    .content(groupJson))
+	            .andExpect(status().isCreated());
+	
+	    mockMvc.perform(
+	            post("/api/groups/category/{categoryId}/generate-matches",
+	                    categoryId))
+	            .andExpect(status().isOk());
+	
+	    // Com apenas dois classificados, a geração dos playoffs deve ser rejeitada.
+	    mockMvc.perform(
+	            post("/api/categories/{categoryId}/generate-playoffs",
+	                    categoryId))
+	            .andExpect(status().isBadRequest());
+	}
 
-        String tournamentResponse = mockMvc.perform(
-                post("/api/tournaments")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(tournamentJson))
-                .andExpect(status().isCreated())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
-
-        Long tournamentId = ((Number) JsonPath.read(
-                tournamentResponse, "$.id")).longValue();
-
-        String categoryJson = """
-                {
-                    "name": "Categoria Playoffs Insuficientes",
-                    "type": "AGE",
-                    "minAge": 10,
-                    "maxAge": 30,
-                    "setsToWinMatch": 2,
-                    "tournamentId": %d
-                }
-                """.formatted(tournamentId);
-
-        String categoryResponse = mockMvc.perform(
-                post("/api/categories")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(categoryJson))
-                .andExpect(status().isCreated())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
-
-        Long categoryId = ((Number) JsonPath.read(
-                categoryResponse, "$.id")).longValue();
-
-        String player1Json = """
-                {
-                    "name": "Jogador Playoff Um",
-                    "email": "playoff.um@test.com",
-                    "birthDate": "2000-05-15"
-                }
-                """;
-
-        String player1Response = mockMvc.perform(
-                post("/api/players")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(player1Json))
-                .andExpect(status().isCreated())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
-
-        Long player1Id = ((Number) JsonPath.read(
-                player1Response, "$.id")).longValue();
-
-        String player2Json = """
-                {
-                    "name": "Jogador Playoff Dois",
-                    "email": "playoff.dois@test.com",
-                    "birthDate": "2000-06-20"
-                }
-                """;
-
-        String player2Response = mockMvc.perform(
-                post("/api/players")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(player2Json))
-                .andExpect(status().isCreated())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
-
-        Long player2Id = ((Number) JsonPath.read(
-                player2Response, "$.id")).longValue();
-
-        String groupJson = """
-                {
-                    "name": "Grupo A",
-                    "categoryId": %d,
-                    "playerIds": [%d, %d]
-                }
-                """.formatted(categoryId, player1Id, player2Id);
-
-        mockMvc.perform(
-                post("/api/groups")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(groupJson))
-                .andExpect(status().isCreated());
-
-        mockMvc.perform(
-                post("/api/groups/category/{categoryId}/generate-matches", categoryId))
-                .andExpect(status().isOk());
-
-        mockMvc.perform(
-                post("/api/categories/{categoryId}/generate-playoffs", categoryId))
-                .andExpect(status().isBadRequest());
-    }
 }

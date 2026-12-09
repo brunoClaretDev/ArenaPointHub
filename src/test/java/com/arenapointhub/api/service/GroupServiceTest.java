@@ -80,6 +80,8 @@ class GroupServiceTest {
         Player player1 = createPlayer(1L, "Player 1");
         Player player2 = createPlayer(2L, "Player 2");
 
+        category.setPlayers(new ArrayList<>(List.of(player1, player2)));
+        
         GroupRequestDTO dto = createGroupRequest(
                 CATEGORY_ID,
                 "Grupo A",
@@ -177,6 +179,8 @@ class GroupServiceTest {
 
         Player player = createPlayer(1L, "Player 1");
 
+        category.setPlayers(new ArrayList<>(List.of(player)));
+        
         GroupRequestDTO dto = createGroupRequest(
                 CATEGORY_ID,
                 "Grupo A",
@@ -305,6 +309,8 @@ class GroupServiceTest {
         Player player1 = createPlayer(1L, "Player 1");
         Player player2 = createPlayer(2L, "Player 2");
 
+        newCategory.setPlayers(new ArrayList<>(List.of(player1, player2)));
+        
         group.setPlayers(new ArrayList<>(List.of(player1)));
 
         GroupRequestDTO dto = createGroupRequest(
@@ -858,6 +864,78 @@ class GroupServiceTest {
         );
 
         verify(matchRepository, never()).deleteAll(any());
+        verify(groupRepository, never()).save(any(Group.class));
+    }
+    
+    @Test
+    void shouldNotCreateGroupWhenPlayerIsNotRegisteredInCategory() {
+        Category category = createCategory(CATEGORY_ID);
+        Player player = createPlayer(1L, "Player 1");
+
+        GroupRequestDTO dto = createGroupRequest(
+                CATEGORY_ID,
+                "Grupo A",
+                List.of(1L)
+        );
+
+        mockOwnedCategory(category);
+
+        when(playerRepository.findAllById(List.of(1L)))
+                .thenReturn(List.of(player));
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> groupService.createGroup(dto, ADMINISTRATOR_ID)
+        );
+
+        assertEquals(
+                "O jogador com ID 1 não está inscrito nesta categoria.",
+                exception.getMessage()
+        );
+
+        verify(groupRepository, never()).save(any(Group.class));
+    }
+    
+    @Test
+    void shouldNotUpdateGroupWhenPlayerIsNotRegisteredInDestinationCategory() {
+        Category oldCategory = createCategory(CATEGORY_ID);
+        Category newCategory = createCategory(OTHER_CATEGORY_ID);
+
+        Player player = createPlayer(1L, "Player 1");
+
+        Group group = createGroup(GROUP_ID, "Grupo A", oldCategory);
+        group.setPlayers(new ArrayList<>(List.of(player)));
+
+        GroupRequestDTO dto = createGroupRequest(
+                OTHER_CATEGORY_ID,
+                "Grupo Atualizado",
+                List.of(1L)
+        );
+
+        when(groupRepository
+                .findByIdAndCategory_Tournament_Administrator_Id(
+                        GROUP_ID, ADMINISTRATOR_ID))
+                .thenReturn(Optional.of(group));
+
+        when(categoryRepository
+                .findByIdAndTournament_Administrator_Id(
+                        OTHER_CATEGORY_ID, ADMINISTRATOR_ID))
+                .thenReturn(Optional.of(newCategory));
+
+        when(playerRepository.findAllById(List.of(1L)))
+                .thenReturn(List.of(player));
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> groupService.updateGroup(
+                        GROUP_ID, dto, ADMINISTRATOR_ID)
+        );
+
+        assertEquals(
+                "O jogador com ID 1 não está inscrito nesta categoria.",
+                exception.getMessage()
+        );
+
         verify(groupRepository, never()).save(any(Group.class));
     }
 
