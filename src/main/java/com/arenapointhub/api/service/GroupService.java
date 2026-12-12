@@ -117,54 +117,91 @@ public class GroupService {
         return mapToResponseDTO(group);
     }
 
-    @Transactional
-    public GroupResponseDTO updateGroup(
-            Long id,
-            GroupRequestDTO dto,
-            Long administratorId) {
 
-        Group group = findGroupByAdministrator(id, administratorId);
+@Transactional
+public GroupResponseDTO updateGroup(
+        Long id,
+        GroupRequestDTO dto,
+        Long administratorId) {
 
-        Category category = findCategoryByAdministrator(
-                dto.getCategoryId(), administratorId);
+    Group group = findGroupByAdministrator(id, administratorId);
 
-        if (dto.getPlayerIds() != null && !dto.getPlayerIds().isEmpty()) {
-            List<Player> players = playerRepository.findAllById(dto.getPlayerIds());
+    Category category = findCategoryByAdministrator(
+            dto.getCategoryId(), administratorId);
 
-            if (players.size() != dto.getPlayerIds().size()) {
-                throw new BusinessException(
-                        "Um ou mais jogadores informados não foram encontrados.");
-            }
-            
-            validatePlayersRegisteredInCategory(players, category);
+    List<Long> currentPlayerIds = group.getPlayers() == null
+            ? List.of()
+            : group.getPlayers().stream()
+                    .map(Player::getId)
+                    .sorted()
+                    .toList();
 
-            for (Long playerId : dto.getPlayerIds()) {
-                boolean alreadyInAnotherGroup =
-                        groupRepository.existsByCategoryIdAndPlayersId(
-                                dto.getCategoryId(), playerId);
+    List<Long> requestedPlayerIds = dto.getPlayerIds() == null
+            ? List.of()
+            : dto.getPlayerIds().stream()
+                    .sorted()
+                    .toList();
 
-                boolean isCurrentPlayer = group.getPlayers().stream()
-                        .anyMatch(player -> player.getId().equals(playerId));
+    boolean categoryChanged =
+            !group.getCategory().getId().equals(category.getId());
 
-                if (alreadyInAnotherGroup && !isCurrentPlayer) {
-                    throw new BusinessException(
-                            "O jogador com ID " + playerId
-                                    + " já pertence a um grupo desta categoria.");
-                }
-            }
+    boolean playersChanged =
+            !currentPlayerIds.equals(requestedPlayerIds);
 
-            group.setPlayers(players);
-        } else {
-            group.setPlayers(new ArrayList<>());
+    if (categoryChanged || playersChanged) {
+
+        boolean hasMatches =
+                !matchRepository.findByGroupId(id).isEmpty();
+
+        if (hasMatches) {
+            throw new BusinessException(
+                    "Não é possível alterar os jogadores ou a categoria de um grupo que já possui partidas vinculadas.");
+        }
+    }
+
+    if (dto.getPlayerIds() != null && !dto.getPlayerIds().isEmpty()) {
+
+        List<Player> players =
+                playerRepository.findAllById(dto.getPlayerIds());
+
+        if (players.size() != dto.getPlayerIds().size()) {
+            throw new BusinessException(
+                    "Um ou mais jogadores informados não foram encontrados.");
         }
 
-        group.setName(dto.getName());
-        group.setCategory(category);
+        validatePlayersRegisteredInCategory(players, category);
 
-        Group updatedGroup = groupRepository.save(group);
+        for (Long playerId : dto.getPlayerIds()) {
 
-        return mapToResponseDTO(updatedGroup);
+            boolean alreadyInAnotherGroup =
+                    groupRepository.existsByCategoryIdAndPlayersId(
+                            dto.getCategoryId(), playerId);
+
+            boolean isCurrentPlayer = group.getPlayers().stream()
+                    .anyMatch(player ->
+                            player.getId().equals(playerId));
+
+            if (alreadyInAnotherGroup && !isCurrentPlayer) {
+                throw new BusinessException(
+                        "O jogador com ID " + playerId
+                                + " já pertence a um grupo desta categoria.");
+            }
+        }
+
+        group.setPlayers(players);
+
+    } else {
+        group.setPlayers(new ArrayList<>());
     }
+
+    group.setName(dto.getName());
+    group.setCategory(category);
+
+    Group updatedGroup = groupRepository.save(group);
+
+    return mapToResponseDTO(updatedGroup);
+}
+
 
     @Transactional
     public List<GroupResponseDTO> generateAndDistributeGroups(

@@ -938,6 +938,106 @@ class GroupServiceTest {
 
         verify(groupRepository, never()).save(any(Group.class));
     }
+    
+
+	@Test
+	void shouldNotUpdateGroupPlayersWhenMatchesExist() {
+	
+	    Category category = createCategory(CATEGORY_ID);
+	
+	    Player player1 = createPlayer(1L, "Player 1");
+	    Player player2 = createPlayer(2L, "Player 2");
+	    Player player3 = createPlayer(3L, "Player 3");
+	
+	    category.setPlayers(
+	            new ArrayList<>(List.of(player1, player2, player3)));
+	
+	    Group group = createGroup(GROUP_ID, "Grupo A", category);
+	    group.setPlayers(new ArrayList<>(List.of(player1, player2)));
+	
+	    GroupRequestDTO dto = createGroupRequest(
+	            CATEGORY_ID,
+	            "Grupo Atualizado",
+	            List.of(1L, 3L));
+	
+	    Match match = createMatch(
+	            player1,
+	            player2,
+	            MatchStatus.SCHEDULED,
+	            0,
+	            0);
+	
+	    mockOwnedGroup(group);
+	    mockOwnedCategory(category);
+	
+	    when(matchRepository.findByGroupId(GROUP_ID))
+	            .thenReturn(List.of(match));
+	
+	    BusinessException exception = assertThrows(
+	            BusinessException.class,
+	            () -> groupService.updateGroup(
+	                    GROUP_ID, dto, ADMINISTRATOR_ID));
+	
+	    assertEquals(
+	            "Não é possível alterar os jogadores ou a categoria de um grupo que já possui partidas vinculadas.",
+	            exception.getMessage());
+	
+	    assertEquals(2, group.getPlayers().size());
+	
+	    verify(groupRepository, never()).save(any(Group.class));
+	}
+	
+	
+	@Test
+	void shouldNotUpdateGroupCategoryWhenMatchesExist() {
+	
+	    Category oldCategory = createCategory(CATEGORY_ID);
+	    Category newCategory = createCategory(OTHER_CATEGORY_ID);
+	
+	    Player player1 = createPlayer(1L, "Player 1");
+	    Player player2 = createPlayer(2L, "Player 2");
+	
+	    Group group = createGroup(
+	            GROUP_ID, "Grupo A", oldCategory);
+	
+	    group.setPlayers(new ArrayList<>(List.of(player1, player2)));
+	
+	    GroupRequestDTO dto = createGroupRequest(
+	            OTHER_CATEGORY_ID,
+	            "Grupo Atualizado",
+	            List.of(1L, 2L));
+	
+	    Match match = createMatch(
+	            player1,
+	            player2,
+	            MatchStatus.SCHEDULED,
+	            0,
+	            0);
+	
+	    mockOwnedGroup(group);
+	
+	    when(categoryRepository
+	            .findByIdAndTournament_Administrator_Id(
+	                    OTHER_CATEGORY_ID, ADMINISTRATOR_ID))
+	            .thenReturn(Optional.of(newCategory));
+	
+	    when(matchRepository.findByGroupId(GROUP_ID))
+	            .thenReturn(List.of(match));
+	
+	    BusinessException exception = assertThrows(
+	            BusinessException.class,
+	            () -> groupService.updateGroup(
+	                    GROUP_ID, dto, ADMINISTRATOR_ID));
+	
+	    assertEquals(
+	            "Não é possível alterar os jogadores ou a categoria de um grupo que já possui partidas vinculadas.",
+	            exception.getMessage());
+	
+	    assertEquals(CATEGORY_ID, group.getCategory().getId());
+	
+	    verify(groupRepository, never()).save(any(Group.class));
+	}
+
 
     private void mockOwnedCategory(Category category) {
         when(categoryRepository
