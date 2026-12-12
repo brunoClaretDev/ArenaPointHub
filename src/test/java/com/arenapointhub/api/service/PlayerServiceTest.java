@@ -212,31 +212,66 @@ class PlayerServiceTest {
     }
 
     @Test
-    void shouldDeletePlayer() {
-        when(playerRepository.existsById(1L)).thenReturn(true);
+    void shouldDeletePlayerWhenNoReferencesExist() {
+
+        Player player = createPlayer(
+                1L, "Player 1", "player1@email.com");
+
+        when(playerRepository.findById(1L))
+                .thenReturn(Optional.of(player));
+
+        when(playerRepository.findPlayerWithReferencesById(1L))
+                .thenReturn(Optional.empty());
 
         playerService.deletePlayer(1L);
 
-        verify(playerRepository).existsById(1L);
-        verify(playerRepository).deleteById(1L);
+        verify(playerRepository).findById(1L);
+        verify(playerRepository).findPlayerWithReferencesById(1L);
+        verify(playerRepository).delete(player);
     }
-
+    
     @Test
-    void shouldNotDeletePlayerWhenIdDoesNotExist() {
-        when(playerRepository.existsById(1L)).thenReturn(false);
+    void shouldNotDeletePlayerWhenReferencesExist() {
+
+        Player player = createPlayer(
+                1L, "Player 1", "player1@email.com");
+
+        when(playerRepository.findById(1L))
+                .thenReturn(Optional.of(player));
+
+        when(playerRepository.findPlayerWithReferencesById(1L))
+                .thenReturn(Optional.of(player));
 
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> playerService.deletePlayer(1L)
-        );
+                () -> playerService.deletePlayer(1L));
+
+        assertEquals(
+                "Não é possível excluir o jogador porque ele possui vínculos com categorias, grupos, partidas ou ranking global.",
+                exception.getMessage());
+
+        verify(playerRepository, never()).delete(player);
+    }
+    
+    @Test
+    void shouldNotDeletePlayerWhenIdDoesNotExist() {
+
+        when(playerRepository.findById(1L))
+                .thenReturn(Optional.empty());
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> playerService.deletePlayer(1L));
 
         assertEquals(
                 "Jogador não encontrado com o ID: 1",
-                exception.getMessage()
-        );
+                exception.getMessage());
 
-        verify(playerRepository).existsById(1L);
-        verify(playerRepository, never()).deleteById(1L);
+        verify(playerRepository, never())
+                .findPlayerWithReferencesById(1L);
+
+        verify(playerRepository, never())
+                .deleteById(1L);
     }
 
     private PlayerRequestDTO createPlayerRequest() {

@@ -65,10 +65,21 @@ public class PlayerService {
 
     @Transactional
     public void deletePlayer(Long id) {
-        if (!playerRepository.existsById(id)) {
-            throw new BusinessException("Jogador não encontrado com o ID: " + id);
+
+        Player player = playerRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(
+                        "Jogador não encontrado com o ID: " + id));
+
+        boolean hasReferences = playerRepository
+                .findPlayerWithReferencesById(id)
+                .isPresent();
+
+        if (hasReferences) {
+            throw new BusinessException(
+                    "Não é possível excluir o jogador porque ele possui vínculos com categorias, grupos, partidas ou ranking global.");
         }
-        playerRepository.deleteById(id);
+
+        playerRepository.delete(player);
     }
 
     private void copyDtoToEntity(PlayerRequestDTO dto, Player entity) {
