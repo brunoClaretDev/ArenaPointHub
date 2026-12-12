@@ -20,6 +20,7 @@ import com.arenapointhub.api.model.Player;
 import com.arenapointhub.api.model.Tournament;
 import com.arenapointhub.api.model.enums.CategoryType;
 import com.arenapointhub.api.repository.CategoryRepository;
+import com.arenapointhub.api.repository.GroupRepository;
 import com.arenapointhub.api.repository.MatchRepository;
 import com.arenapointhub.api.repository.PlayerRepository;
 import com.arenapointhub.api.repository.TournamentRepository;
@@ -32,18 +33,21 @@ public class CategoryService {
     private final MatchRepository matchRepository;
     private final PlayerRepository playerRepository;
     private final BracketService bracketService;
+    private final GroupRepository groupRepository;
 
     public CategoryService(
             CategoryRepository categoryRepository,
             TournamentRepository tournamentRepository,
             MatchRepository matchRepository,
             PlayerRepository playerRepository,
+            GroupRepository groupRepository,
             BracketService bracketService) {
 
         this.categoryRepository = categoryRepository;
         this.tournamentRepository = tournamentRepository;
         this.matchRepository = matchRepository;
         this.playerRepository = playerRepository;
+        this.groupRepository = groupRepository;
         this.bracketService = bracketService;
     }
 
@@ -296,6 +300,30 @@ public class CategoryService {
         if (!registered) {
             throw new BusinessException(
                     "O jogador não está inscrito na categoria.");
+        }
+
+        boolean belongsToGroup =
+                groupRepository.existsByCategoryIdAndPlayersId(
+                        categoryId,
+                        playerId);
+
+        if (belongsToGroup) {
+            throw new BusinessException(
+                    "Não é possível remover o jogador da categoria enquanto ele estiver vinculado a um grupo. Remova-o do grupo primeiro.");
+        }
+
+        boolean participatesInMatches = matchRepository
+                .findByCategoryId(categoryId)
+                .stream()
+                .anyMatch(match ->
+                        (match.getPlayer1() != null
+                                && match.getPlayer1().getId().equals(playerId))
+                        || (match.getPlayer2() != null
+                                && match.getPlayer2().getId().equals(playerId)));
+
+        if (participatesInMatches) {
+            throw new BusinessException(
+                    "Não é possível remover o jogador da categoria porque ele possui partidas vinculadas.");
         }
 
         category.getPlayers().removeIf(

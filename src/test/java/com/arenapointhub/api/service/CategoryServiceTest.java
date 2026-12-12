@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -22,9 +23,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.arenapointhub.api.exception.BusinessException;
 import com.arenapointhub.api.model.Category;
+import com.arenapointhub.api.model.Match;
 import com.arenapointhub.api.model.Player;
 import com.arenapointhub.api.model.enums.CategoryType;
 import com.arenapointhub.api.repository.CategoryRepository;
+import com.arenapointhub.api.repository.GroupRepository;
 import com.arenapointhub.api.repository.MatchRepository;
 import com.arenapointhub.api.repository.PlayerRepository;
 import com.arenapointhub.api.repository.TournamentRepository;
@@ -49,6 +52,9 @@ class CategoryServiceTest {
     
     @Mock
     private BracketService bracketService;
+    
+    @Mock
+    private GroupRepository groupRepository;
 
     @InjectMocks
     private CategoryService categoryService;
@@ -332,6 +338,13 @@ class CategoryServiceTest {
         when(playerRepository.findById(1L))
                 .thenReturn(Optional.of(player));
 
+        when(groupRepository.existsByCategoryIdAndPlayersId(
+                CATEGORY_ID, 1L))
+                .thenReturn(false);
+
+        when(matchRepository.findByCategoryId(CATEGORY_ID))
+                .thenReturn(List.of());
+
         assertDoesNotThrow(() ->
                 categoryService.removePlayerFromCategory(
                         CATEGORY_ID, 1L, ADMINISTRATOR_ID));
@@ -339,6 +352,75 @@ class CategoryServiceTest {
         verify(categoryRepository).save(category);
 
         assertTrue(category.getPlayers().isEmpty());
+    }
+    
+    @Test
+    void shouldNotRemovePlayerWhenPlayerBelongsToGroup() {
+
+        category.getPlayers().add(player);
+
+        when(categoryRepository
+                .findByIdAndTournament_Administrator_Id(
+                        CATEGORY_ID, ADMINISTRATOR_ID))
+                .thenReturn(Optional.of(category));
+
+        when(playerRepository.findById(1L))
+                .thenReturn(Optional.of(player));
+
+        when(groupRepository.existsByCategoryIdAndPlayersId(
+                CATEGORY_ID, 1L))
+                .thenReturn(true);
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> categoryService.removePlayerFromCategory(
+                        CATEGORY_ID, 1L, ADMINISTRATOR_ID));
+
+        assertEquals(
+                "Não é possível remover o jogador da categoria enquanto ele estiver vinculado a um grupo. Remova-o do grupo primeiro.",
+                exception.getMessage());
+
+        assertTrue(category.getPlayers().contains(player));
+
+        verify(categoryRepository, never()).save(category);
+    }
+    
+    @Test
+    void shouldNotRemovePlayerWhenPlayerHasMatches() {
+
+        category.getPlayers().add(player);
+
+        Match match = new Match();
+        match.setPlayer1(player);
+        match.setCategory(category);
+
+        when(categoryRepository
+                .findByIdAndTournament_Administrator_Id(
+                        CATEGORY_ID, ADMINISTRATOR_ID))
+                .thenReturn(Optional.of(category));
+
+        when(playerRepository.findById(1L))
+                .thenReturn(Optional.of(player));
+
+        when(groupRepository.existsByCategoryIdAndPlayersId(
+                CATEGORY_ID, 1L))
+                .thenReturn(false);
+
+        when(matchRepository.findByCategoryId(CATEGORY_ID))
+                .thenReturn(List.of(match));
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> categoryService.removePlayerFromCategory(
+                        CATEGORY_ID, 1L, ADMINISTRATOR_ID));
+
+        assertEquals(
+                "Não é possível remover o jogador da categoria porque ele possui partidas vinculadas.",
+                exception.getMessage());
+
+        assertTrue(category.getPlayers().contains(player));
+
+        verify(categoryRepository, never()).save(category);
     }
 
     @Test
