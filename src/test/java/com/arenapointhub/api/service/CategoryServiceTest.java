@@ -211,7 +211,7 @@ class CategoryServiceTest {
         category.setMaxAge(13);
 
         player.setBirthDate(
-                LocalDate.of(LocalDate.now().getYear() - 13, 1, 1));
+                LocalDate.now().minusYears(13));
 
         when(categoryRepository
                 .findByIdAndTournament_Administrator_Id(
@@ -228,6 +228,60 @@ class CategoryServiceTest {
         verify(categoryRepository).save(category);
 
         assertTrue(category.getPlayers().contains(player));
+    }
+    
+    @Test
+    void shouldAddPlayerWhenBirthdayHasNotOccurredAndAgeIsWithinMaximum() {
+
+        category.setType(CategoryType.AGE);
+        category.setName("Sub 13");
+        category.setMaxAge(13);
+
+        player.setBirthDate(
+                LocalDate.now().minusYears(14).plusDays(1));
+
+        when(categoryRepository
+                .findByIdAndTournament_Administrator_Id(
+                        CATEGORY_ID, ADMINISTRATOR_ID))
+                .thenReturn(Optional.of(category));
+
+        when(playerRepository.findById(1L))
+                .thenReturn(Optional.of(player));
+
+        assertDoesNotThrow(() ->
+                categoryService.addPlayerToCategory(
+                        CATEGORY_ID, 1L, ADMINISTRATOR_ID));
+
+        verify(categoryRepository).save(category);
+
+        assertTrue(category.getPlayers().contains(player));
+    }
+    
+    @Test
+    void shouldNotAddPlayerWhenBirthdayHasNotOccurredAndAgeIsBelowMinimum() {
+
+        category.setType(CategoryType.AGE);
+        category.setName("Sub 10");
+        category.setMinAge(10);
+
+        player.setBirthDate(
+                LocalDate.now().minusYears(10).plusDays(1));
+
+        when(categoryRepository
+                .findByIdAndTournament_Administrator_Id(
+                        CATEGORY_ID, ADMINISTRATOR_ID))
+                .thenReturn(Optional.of(category));
+
+        when(playerRepository.findById(1L))
+                .thenReturn(Optional.of(player));
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> categoryService.addPlayerToCategory(
+                        CATEGORY_ID, 1L, ADMINISTRATOR_ID));
+
+        assertTrue(exception.getMessage()
+                .contains("está abaixo da idade mínima de 10 anos"));
     }
 
     @Test

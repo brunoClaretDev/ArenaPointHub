@@ -1,6 +1,7 @@
 package com.arenapointhub.api.service;
 
 import java.time.LocalDate;
+import java.time.Period;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -234,9 +235,9 @@ public class CategoryService {
                         "A data de nascimento do jogador é obrigatória para categorias restritas por idade.");
             }
 
-            int currentYear = LocalDate.now().getYear();
-            int birthYear = player.getBirthDate().getYear();
-            int age = currentYear - birthYear;
+            int age = Period.between(
+                    player.getBirthDate(),
+                    LocalDate.now()).getYears();
 
             if (category.getMaxAge() != null
                     && age > category.getMaxAge()) {
