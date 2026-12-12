@@ -90,4 +90,6 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
             Long categoryId,
             MatchPhase phase,
             List<MatchStatus> statuses);
+    
+    boolean existsByCategoryId(Long categoryId);
 }

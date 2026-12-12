@@ -115,7 +115,16 @@ public class CategoryService {
     @Transactional
     public void deleteCategory(Long id, Long administratorId) {
 
-        Category category = findCategoryByAdministrator(id, administratorId);
+        Category category = findCategoryByAdministrator(
+                id,
+                administratorId);
+
+        boolean hasMatches = matchRepository.existsByCategoryId(id);
+
+        if (hasMatches) {
+            throw new BusinessException(
+                    "Não é possível excluir a categoria porque existem partidas vinculadas a ela.");
+        }
 
         categoryRepository.delete(category);
     }

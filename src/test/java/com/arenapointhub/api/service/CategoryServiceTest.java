@@ -568,4 +568,45 @@ class CategoryServiceTest {
                 "Categoria não encontrada com ID: 99",
                 exception.getMessage());
     }
+    
+    @Test
+    void shouldDeleteCategoryWhenNoMatchesExist() {
+
+        when(categoryRepository
+                .findByIdAndTournament_Administrator_Id(
+                        CATEGORY_ID, ADMINISTRATOR_ID))
+                .thenReturn(Optional.of(category));
+
+        when(matchRepository.existsByCategoryId(CATEGORY_ID))
+                .thenReturn(false);
+
+        assertDoesNotThrow(() ->
+                categoryService.deleteCategory(
+                        CATEGORY_ID, ADMINISTRATOR_ID));
+
+        verify(categoryRepository).delete(category);
+    }
+    
+    @Test
+    void shouldNotDeleteCategoryWhenMatchesExist() {
+
+        when(categoryRepository
+                .findByIdAndTournament_Administrator_Id(
+                        CATEGORY_ID, ADMINISTRATOR_ID))
+                .thenReturn(Optional.of(category));
+
+        when(matchRepository.existsByCategoryId(CATEGORY_ID))
+                .thenReturn(true);
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> categoryService.deleteCategory(
+                        CATEGORY_ID, ADMINISTRATOR_ID));
+
+        assertEquals(
+                "Não é possível excluir a categoria porque existem partidas vinculadas a ela.",
+                exception.getMessage());
+
+        verify(categoryRepository, never()).delete(category);
+    }
 }
