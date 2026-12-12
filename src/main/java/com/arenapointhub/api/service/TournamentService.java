@@ -15,6 +15,8 @@ import com.arenapointhub.api.model.Tournament;
 import com.arenapointhub.api.model.enums.TournamentStatus;
 import com.arenapointhub.api.repository.AdministratorRepository;
 import com.arenapointhub.api.repository.CategoryRepository;
+import com.arenapointhub.api.repository.MatchRepository;
+import com.arenapointhub.api.repository.PlayerGlobalRankingRepository;
 import com.arenapointhub.api.repository.TournamentRepository;
 
 @Service
@@ -24,16 +26,23 @@ public class TournamentService {
     private final AdministratorRepository administratorRepository;
     private final CategoryRepository categoryRepository;
     private final BracketService bracketService;
+    private final MatchRepository matchRepository;
+    private final PlayerGlobalRankingRepository playerGlobalRankingRepository;
 
     public TournamentService(
             TournamentRepository tournamentRepository,
             AdministratorRepository administratorRepository,
             CategoryRepository categoryRepository,
-            BracketService bracketService) {
+            BracketService bracketService,
+            MatchRepository matchRepository,
+            PlayerGlobalRankingRepository playerGlobalRankingRepository) {
+
         this.tournamentRepository = tournamentRepository;
         this.administratorRepository = administratorRepository;
         this.categoryRepository = categoryRepository;
         this.bracketService = bracketService;
+        this.matchRepository = matchRepository;
+        this.playerGlobalRankingRepository = playerGlobalRankingRepository;
     }
 
     @Transactional
@@ -93,7 +102,20 @@ public class TournamentService {
 
     @Transactional
     public void deleteTournament(Long id, Long administratorId) {
+
         Tournament tournament = findOwnedTournament(id, administratorId);
+
+        if (matchRepository.existsByCategory_Tournament_Id(id)) {
+            throw new BusinessException(
+                    "Não é possível excluir o torneio porque existem partidas vinculadas às suas categorias.");
+        }
+
+        if (playerGlobalRankingRepository
+                .existsByCategory_Tournament_Id(id)) {
+            throw new BusinessException(
+                    "Não é possível excluir o torneio porque existem registros de ranking global vinculados às suas categorias.");
+        }
+
         tournamentRepository.delete(tournament);
     }
 

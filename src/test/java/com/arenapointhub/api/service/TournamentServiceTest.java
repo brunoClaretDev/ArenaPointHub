@@ -28,6 +28,8 @@ import com.arenapointhub.api.model.Tournament;
 import com.arenapointhub.api.model.enums.TournamentStatus;
 import com.arenapointhub.api.repository.AdministratorRepository;
 import com.arenapointhub.api.repository.CategoryRepository;
+import com.arenapointhub.api.repository.MatchRepository;
+import com.arenapointhub.api.repository.PlayerGlobalRankingRepository;
 import com.arenapointhub.api.repository.TournamentRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -52,6 +54,12 @@ class TournamentServiceTest {
 
     @Mock
     private BracketService bracketService;
+    
+    @Mock
+    private MatchRepository matchRepository;
+
+    @Mock
+    private PlayerGlobalRankingRepository playerGlobalRankingRepository;
 
     private TournamentService tournamentService;
 
@@ -61,7 +69,9 @@ class TournamentServiceTest {
                 tournamentRepository,
                 administratorRepository,
                 categoryRepository,
-                bracketService
+                bracketService,
+                matchRepository,
+                playerGlobalRankingRepository
         );
     }
 
@@ -239,6 +249,7 @@ class TournamentServiceTest {
 
     @Test
     void shouldDeleteTournamentOwnedByAdministrator() {
+
         Tournament tournament = createTournament(
                 TOURNAMENT_ID,
                 TOURNAMENT_NAME,
@@ -249,12 +260,15 @@ class TournamentServiceTest {
                 TOURNAMENT_ID, ADMINISTRATOR_ID))
                 .thenReturn(Optional.of(tournament));
 
+        when(matchRepository.existsByCategory_Tournament_Id(TOURNAMENT_ID))
+                .thenReturn(false);
+
+        when(playerGlobalRankingRepository
+                .existsByCategory_Tournament_Id(TOURNAMENT_ID))
+                .thenReturn(false);
+
         tournamentService.deleteTournament(
                 TOURNAMENT_ID, ADMINISTRATOR_ID);
-
-        verify(tournamentRepository)
-                .findByIdAndAdministrator_Id(
-                        TOURNAMENT_ID, ADMINISTRATOR_ID);
 
         verify(tournamentRepository).delete(tournament);
     }
@@ -353,6 +367,69 @@ class TournamentServiceTest {
 
         verify(bracketService, never())
                 .generateKnockoutBracket(any(), any());
+    }
+    
+    @Test
+    void shouldNotDeleteTournamentWhenMatchesExist() {
+
+        Tournament tournament = createTournament(
+                TOURNAMENT_ID,
+                TOURNAMENT_NAME,
+                TournamentStatus.UPCOMING
+        );
+
+        when(tournamentRepository.findByIdAndAdministrator_Id(
+                TOURNAMENT_ID, ADMINISTRATOR_ID))
+                .thenReturn(Optional.of(tournament));
+
+        when(matchRepository.existsByCategory_Tournament_Id(TOURNAMENT_ID))
+                .thenReturn(true);
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> tournamentService.deleteTournament(
+                        TOURNAMENT_ID, ADMINISTRATOR_ID));
+
+        assertEquals(
+                "Não é possível excluir o torneio porque existem partidas vinculadas às suas categorias.",
+                exception.getMessage());
+
+        verify(tournamentRepository, never()).delete(tournament);
+
+        verify(playerGlobalRankingRepository, never())
+                .existsByCategory_Tournament_Id(TOURNAMENT_ID);
+    }
+    
+    @Test
+    void shouldNotDeleteTournamentWhenGlobalRankingExists() {
+
+        Tournament tournament = createTournament(
+                TOURNAMENT_ID,
+                TOURNAMENT_NAME,
+                TournamentStatus.UPCOMING
+        );
+
+        when(tournamentRepository.findByIdAndAdministrator_Id(
+                TOURNAMENT_ID, ADMINISTRATOR_ID))
+                .thenReturn(Optional.of(tournament));
+
+        when(matchRepository.existsByCategory_Tournament_Id(TOURNAMENT_ID))
+                .thenReturn(false);
+
+        when(playerGlobalRankingRepository
+                .existsByCategory_Tournament_Id(TOURNAMENT_ID))
+                .thenReturn(true);
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> tournamentService.deleteTournament(
+                        TOURNAMENT_ID, ADMINISTRATOR_ID));
+
+        assertEquals(
+                "Não é possível excluir o torneio porque existem registros de ranking global vinculados às suas categorias.",
+                exception.getMessage());
+
+        verify(tournamentRepository, never()).delete(tournament);
     }
 
     private Administrator createAdministrator(Long id) {

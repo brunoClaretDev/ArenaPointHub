@@ -92,4 +92,7 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
             List<MatchStatus> statuses);
     
     boolean existsByCategoryId(Long categoryId);
+    
+    boolean existsByCategory_Tournament_Id(Long tournamentId);
+    
 }

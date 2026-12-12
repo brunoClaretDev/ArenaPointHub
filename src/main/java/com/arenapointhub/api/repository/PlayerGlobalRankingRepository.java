@@ -20,4 +20,6 @@ public interface PlayerGlobalRankingRepository
     List<PlayerGlobalRanking> findByCategoryIdAndYearOrderByTotalPointsDesc(
             Long categoryId,
             int year);
+    
+    boolean existsByCategory_Tournament_Id(Long tournamentId);
 }
