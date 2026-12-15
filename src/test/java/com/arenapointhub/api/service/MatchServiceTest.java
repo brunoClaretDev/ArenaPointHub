@@ -14,6 +14,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -89,6 +90,7 @@ class MatchServiceTest {
         Player player1 = createPlayer(1L, "Player 1");
         Player player2 = createPlayer(2L, "Player 2");
         MatchRequestDTO dto = createMatchRequest(CATEGORY_ID, 1L, 2L);
+        category.setPlayers(List.of(player1, player2));
 
         mockAvailableSchedule();
         mockCategoryExists();
@@ -268,6 +270,7 @@ class MatchServiceTest {
     void shouldNotCreateMatchWhenGroupDoesNotExist() {
         Player player1 = createPlayer(1L, "Player 1");
         Player player2 = createPlayer(2L, "Player 2");
+        category.setPlayers(List.of(player1, player2));
         MatchRequestDTO dto = createMatchRequest(CATEGORY_ID, 1L, 2L);
         dto.setGroupId(10L);
 
@@ -291,8 +294,11 @@ class MatchServiceTest {
 
     @Test
     void shouldCreateMatchWithGroup() {
+
         Player player1 = createPlayer(1L, "Player 1");
         Player player2 = createPlayer(2L, "Player 2");
+
+        category.setPlayers(List.of(player1, player2));
 
         com.arenapointhub.api.model.Group group =
                 new com.arenapointhub.api.model.Group();
@@ -300,8 +306,11 @@ class MatchServiceTest {
         group.setId(10L);
         group.setName("Grupo A");
         group.setCategory(category);
+        group.setPlayers(new ArrayList<>(List.of(player1, player2)));
 
-        MatchRequestDTO dto = createMatchRequest(CATEGORY_ID, 1L, 2L);
+        MatchRequestDTO dto = createMatchRequest(
+                CATEGORY_ID, 1L, 2L);
+
         dto.setGroupId(10L);
 
         mockAvailableSchedule();
@@ -2089,6 +2098,70 @@ class MatchServiceTest {
 
         verify(matchRepository, never()).save(any(Match.class));
     }
+    
+    @Test
+    void shouldNotCreateMatchWhenPlayerIsNotRegisteredInCategory() {
+
+        Player player1 = createPlayer(1L, "Player 1");
+        Player player2 = createPlayer(2L, "Player 2");
+
+        category.setPlayers(List.of(player1));
+
+        MatchRequestDTO dto = createMatchRequest(CATEGORY_ID, 1L, 2L);
+
+        mockAvailableSchedule();
+        mockCategoryExists();
+        mockPlayers(player1, player2);
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> matchService.createMatch(dto, ADMINISTRATOR_ID));
+
+        assertEquals(
+                "Os jogadores da partida devem estar inscritos na categoria informada.",
+                exception.getMessage());
+
+        verify(matchRepository, never()).save(any(Match.class));
+    }
+    
+    @Test
+    void shouldNotCreateMatchWhenPlayersDoNotBelongToGroup() {
+
+        Player player1 = createPlayer(1L, "Player 1");
+        Player player2 = createPlayer(2L, "Player 2");
+
+        category.setPlayers(List.of(player1, player2));
+
+        com.arenapointhub.api.model.Group group =
+                new com.arenapointhub.api.model.Group();
+
+        group.setId(10L);
+        group.setName("Grupo A");
+        group.setCategory(category);
+        group.setPlayers(List.of(player1));
+
+        MatchRequestDTO dto = createMatchRequest(CATEGORY_ID, 1L, 2L);
+        dto.setGroupId(10L);
+
+        mockAvailableSchedule();
+        mockCategoryExists();
+        mockPlayers(player1, player2);
+
+        when(groupRepository.findByIdAndCategory_Tournament_Administrator_Id(
+                10L, ADMINISTRATOR_ID))
+                .thenReturn(Optional.of(group));
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> matchService.createMatch(dto, ADMINISTRATOR_ID));
+
+        assertEquals(
+                "Os jogadores da partida devem pertencer ao grupo informado.",
+                exception.getMessage());
+
+        verify(matchRepository, never()).save(any(Match.class));
+    }
+    
     private void mockAvailableSchedule() {
         when(matchRepository.existsByTableOrCourtAndScheduledTimeAndStatusNot(
                 "Mesa 1",

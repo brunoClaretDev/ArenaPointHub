@@ -132,6 +132,21 @@ public class MatchService {
         Player player2 = playerRepository.findById(dto.getPlayer2Id())
                 .orElseThrow(() -> new BusinessException(
                         "Jogador 2 não encontrado: " + dto.getPlayer2Id()));
+        
+        boolean player1Registered = category.getPlayers() != null
+                && category.getPlayers().stream()
+                        .anyMatch(registeredPlayer ->
+                                registeredPlayer.getId().equals(player1.getId()));
+
+        boolean player2Registered = category.getPlayers() != null
+                && category.getPlayers().stream()
+                        .anyMatch(registeredPlayer ->
+                                registeredPlayer.getId().equals(player2.getId()));
+
+        if (!player1Registered || !player2Registered) {
+            throw new BusinessException(
+                    "Os jogadores da partida devem estar inscritos na categoria informada.");
+        }
 
         Match match = new Match();
 
@@ -157,6 +172,7 @@ public class MatchService {
                         : 0);
 
         if (dto.getGroupId() != null) {
+
             Group group = groupRepository
                     .findByIdAndCategory_Tournament_Administrator_Id(
                             dto.getGroupId(),
@@ -167,6 +183,21 @@ public class MatchService {
             if (!group.getCategory().getId().equals(category.getId())) {
                 throw new BusinessException(
                         "O grupo informado não pertence à categoria selecionada.");
+            }
+
+            boolean player1BelongsToGroup = group.getPlayers() != null
+                    && group.getPlayers().stream()
+                            .anyMatch(groupPlayer ->
+                                    groupPlayer.getId().equals(player1.getId()));
+
+            boolean player2BelongsToGroup = group.getPlayers() != null
+                    && group.getPlayers().stream()
+                            .anyMatch(groupPlayer ->
+                                    groupPlayer.getId().equals(player2.getId()));
+
+            if (!player1BelongsToGroup || !player2BelongsToGroup) {
+                throw new BusinessException(
+                        "Os jogadores da partida devem pertencer ao grupo informado.");
             }
 
             match.setGroup(group);

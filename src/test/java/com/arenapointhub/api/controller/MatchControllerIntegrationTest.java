@@ -79,6 +79,8 @@ class MatchControllerIntegrationTest {
         Long categoryId = createCategory(tournamentId);
         Long player1Id = createPlayer("Jogador Um", "jogador1@teste.com");
         Long player2Id = createPlayer("Jogador Dois", "jogador2@teste.com");
+        registerPlayerInCategory(categoryId, player1Id);
+        registerPlayerInCategory(categoryId, player2Id);
 
         String matchJson = """
                 {
@@ -129,6 +131,8 @@ class MatchControllerIntegrationTest {
         Long categoryId = createCategory(tournamentId);
         Long player1Id = createPlayer("Jogador Placar Um", "placar1@teste.com");
         Long player2Id = createPlayer("Jogador Placar Dois", "placar2@teste.com");
+        registerPlayerInCategory(categoryId, player1Id);
+        registerPlayerInCategory(categoryId, player2Id);
 
         String matchJson = """
                 {
@@ -177,6 +181,8 @@ class MatchControllerIntegrationTest {
         Long categoryId = createCategory(tournamentId);
         Long player1Id = createPlayer("Jogador Listagem Um", "listagem1@teste.com");
         Long player2Id = createPlayer("Jogador Listagem Dois", "listagem2@teste.com");
+        registerPlayerInCategory(categoryId, player1Id);
+        registerPlayerInCategory(categoryId, player2Id);
 
         String matchJson = """
                 {
@@ -211,6 +217,8 @@ class MatchControllerIntegrationTest {
         Long categoryId = createCategory(tournamentId);
         Long player1Id = createPlayer("Jogador Categoria Um", "categoria1@teste.com");
         Long player2Id = createPlayer("Jogador Categoria Dois", "categoria2@teste.com");
+        registerPlayerInCategory(categoryId, player1Id);
+        registerPlayerInCategory(categoryId, player2Id);
 
         String matchJson = """
                 {
@@ -244,6 +252,8 @@ class MatchControllerIntegrationTest {
         Long categoryId = createCategory(tournamentId);
         Long player1Id = createPlayer("Jogador Status Um", "status1@teste.com");
         Long player2Id = createPlayer("Jogador Status Dois", "status2@teste.com");
+        registerPlayerInCategory(categoryId, player1Id);
+        registerPlayerInCategory(categoryId, player2Id);
 
         String matchJson = """
                 {
@@ -277,6 +287,8 @@ class MatchControllerIntegrationTest {
         Long categoryId = createCategory(tournamentId);
         Long player1Id = createPlayer("Jogador Filtro Um", "filtro1@teste.com");
         Long player2Id = createPlayer("Jogador Filtro Dois", "filtro2@teste.com");
+        registerPlayerInCategory(categoryId, player1Id);
+        registerPlayerInCategory(categoryId, player2Id);
 
         String matchJson = """
                 {
@@ -310,6 +322,8 @@ class MatchControllerIntegrationTest {
         Long categoryId = createCategory(tournamentId);
         Long player1Id = createPlayer("Jogador Update Um", "update1@teste.com");
         Long player2Id = createPlayer("Jogador Update Dois", "update2@teste.com");
+        registerPlayerInCategory(categoryId, player1Id);
+        registerPlayerInCategory(categoryId, player2Id);
 
         String matchJson = """
                 {
@@ -357,6 +371,8 @@ class MatchControllerIntegrationTest {
         Long categoryId = createCategory(tournamentId);
         Long player1Id = createPlayer("Jogador Set Um", "set1@teste.com");
         Long player2Id = createPlayer("Jogador Set Dois", "set2@teste.com");
+        registerPlayerInCategory(categoryId, player1Id);
+        registerPlayerInCategory(categoryId, player2Id);
 
         String matchJson = """
                 {
@@ -404,6 +420,8 @@ class MatchControllerIntegrationTest {
         Long categoryId = createCategory(tournamentId);
         Long player1Id = createPlayer("Jogador Consulta Set Um", "consultaset1@teste.com");
         Long player2Id = createPlayer("Jogador Consulta Set Dois", "consultaset2@teste.com");
+        registerPlayerInCategory(categoryId, player1Id);
+        registerPlayerInCategory(categoryId, player2Id);
 
         String matchJson = """
                 {
@@ -457,6 +475,8 @@ class MatchControllerIntegrationTest {
         Long categoryId = createCategory(tournamentId);
         Long player1Id = createPlayer("Jogador WO Um", "wo1@teste.com");
         Long player2Id = createPlayer("Jogador WO Dois", "wo2@teste.com");
+        registerPlayerInCategory(categoryId, player1Id);
+        registerPlayerInCategory(categoryId, player2Id);
 
         String matchJson = """
                 {
@@ -494,6 +514,17 @@ class MatchControllerIntegrationTest {
                 .andExpect(jsonPath("$.scorePlayer1").value(2))
                 .andExpect(jsonPath("$.scorePlayer2").value(0))
                 .andExpect(jsonPath("$.status").value("WO"));
+    }
+    
+    private void registerPlayerInCategory(
+            Long categoryId,
+            Long playerId) throws Exception {
+
+        mockMvc.perform(
+                post("/api/categories/{categoryId}/players/{playerId}",
+                        categoryId,
+                        playerId))
+                .andExpect(status().isCreated());
     }
 
     private Long createTournament() throws Exception {
