@@ -93,4 +93,18 @@ class JwtServiceTest {
                 ExpiredJwtException.class,
                 () -> jwtService.extractUsername(expiredToken));
     }
+    
+	@Test
+	void shouldRejectTokenForDisabledUser() {
+	    String token = jwtService.generateToken("admin");
+	
+	    UserDetails disabledUser = User.withUsername("admin")
+	            .password("password")
+	            .authorities("ROLE_ADMIN")
+	            .disabled(true)
+	            .build();
+	
+	    assertFalse(jwtService.isTokenValid(token, disabledUser));
+	}
+
 }
