@@ -422,8 +422,10 @@ public class MatchService {
             boolean playersBusy = matchRepository
                     .existsByPlayerBusyExcludingMatch(
                             id,
-                            match.getPlayer1().getId(),
-                            match.getPlayer2().getId(),
+                            match.getPlayer1() != null
+                            ? match.getPlayer1().getId() : null,
+                    match.getPlayer2() != null
+                            ? match.getPlayer2().getId() : null,
                             scheduledTime,
                             MatchStatus.CANCELED);
 

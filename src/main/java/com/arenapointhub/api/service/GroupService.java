@@ -303,6 +303,15 @@ public GroupResponseDTO updateGroup(
                     "Não há grupos gerados para esta categoria.");
         }
 
+        boolean alreadyGenerated = groups.stream()
+                .anyMatch(group ->
+                        !matchRepository.findByGroupId(group.getId()).isEmpty());
+
+        if (alreadyGenerated) {
+            throw new BusinessException(
+                    "Já existem partidas geradas para os grupos desta categoria.");
+        }
+
         for (Group group : groups) {
             List<Player> players = group.getPlayers();
 
