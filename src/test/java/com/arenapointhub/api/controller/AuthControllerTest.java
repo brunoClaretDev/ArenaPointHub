@@ -1,9 +1,11 @@
 
 package com.arenapointhub.api.controller;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.util.Map;
@@ -13,14 +15,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.arenapointhub.api.security.JwtService;
-
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 class AuthControllerTest {
@@ -114,4 +115,35 @@ class AuthControllerTest {
 
         verifyNoInteractions(authenticationManager, jwtService);
     }
+    
+	@Test
+	void shouldRejectDisabledAdministrator() throws Exception {
+	    when(authenticationManager.authenticate(any(
+	            UsernamePasswordAuthenticationToken.class)))
+	            .thenThrow(new DisabledException(
+	                    "Administrador desativado"));
+	
+	    Map<String, String> request = Map.of(
+	            "username", "admin",
+	            "password", "senha123");
+	
+	    mockMvc.perform(
+	            org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+	                    .post("/auth/login")
+	                    .contentType(MediaType.APPLICATION_JSON)
+	                    .content(objectMapper.writeValueAsString(request)))
+	            .andExpect(
+	                    org.springframework.test.web.servlet.result.MockMvcResultMatchers
+	                            .status().isUnauthorized())
+	            .andExpect(
+	                    org.springframework.test.web.servlet.result.MockMvcResultMatchers
+	                            .jsonPath("$.message")
+	                            .value("Usuário ou senha inválidos."));
+	
+	    verify(authenticationManager).authenticate(any(
+	            UsernamePasswordAuthenticationToken.class));
+	
+	    verifyNoInteractions(jwtService);
+	}
+
 }

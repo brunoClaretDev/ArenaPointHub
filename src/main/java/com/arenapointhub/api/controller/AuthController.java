@@ -1,11 +1,12 @@
+
 package com.arenapointhub.api.controller;
 
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,19 +38,21 @@ public class AuthController {
             @Valid @RequestBody LoginRequest request) {
 
         try {
-            Authentication authentication = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(
-                            request.username(),
-                            request.password()));
+            Authentication authentication =
+                    authenticationManager.authenticate(
+                            new UsernamePasswordAuthenticationToken(
+                                    request.username(),
+                                    request.password()));
 
-            String token = jwtService.generateToken(authentication.getName());
+            String token = jwtService.generateToken(
+                    authentication.getName());
 
             return ResponseEntity.ok(Map.of(
                     "username", authentication.getName(),
                     "token", token,
                     "message", "Autenticação realizada com sucesso."));
 
-        } catch (BadCredentialsException exception) {
+        } catch (AuthenticationException exception) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
                     "message", "Usuário ou senha inválidos."));
         }
