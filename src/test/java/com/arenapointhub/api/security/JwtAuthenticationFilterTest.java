@@ -22,6 +22,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
@@ -140,5 +141,28 @@ class JwtAuthenticationFilterTest {
 
         assertNull(SecurityContextHolder.getContext().getAuthentication());
         verifyNoInteractions(userDetailsService);
+    }
+    
+    @Test
+    void shouldNotAuthenticateRequestWhenAdministratorDoesNotExist()
+            throws ServletException, IOException {
+
+        String token = jwtService.generateToken("admin");
+
+        when(userDetailsService.loadUserByUsername("admin"))
+                .thenThrow(new UsernameNotFoundException(
+                        "Administrador não encontrado."));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer " + token);
+
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request, response, chain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+
+        verify(userDetailsService).loadUserByUsername("admin");
     }
 }
