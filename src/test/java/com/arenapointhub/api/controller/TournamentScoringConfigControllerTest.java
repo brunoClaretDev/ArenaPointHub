@@ -15,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 
 import com.arenapointhub.api.dto.TournamentScoringConfigDTO;
 import com.arenapointhub.api.service.TournamentScoringConfigService;
+import com.arenapointhub.api.security.AdministratorPrincipal;
 
 @ExtendWith(MockitoExtension.class)
 class TournamentScoringConfigControllerTest {
@@ -24,26 +25,33 @@ class TournamentScoringConfigControllerTest {
 
     private TournamentScoringConfigController configController;
 
+    private AdministratorPrincipal principal;
+
     @BeforeEach
     void setUp() {
         configController = new TournamentScoringConfigController(configService);
-    }
 
+        principal = new AdministratorPrincipal(
+                1L,
+                "admin",
+                "password",
+                true);
+    }
     @Test
     void shouldSaveOrUpdateConfig() {
         TournamentScoringConfigDTO request = new TournamentScoringConfigDTO();
         TournamentScoringConfigDTO expected = new TournamentScoringConfigDTO();
 
-        when(configService.saveOrUpdateConfig(request))
-                .thenReturn(expected);
+        when(configService.saveOrUpdateConfig(request, 1L))
+        .thenReturn(expected);
 
         ResponseEntity<TournamentScoringConfigDTO> response =
-                configController.saveOrUpdateConfig(request);
+                configController.saveOrUpdateConfig(request, principal);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertSame(expected, response.getBody());
 
-        verify(configService).saveOrUpdateConfig(request);
+        verify(configService).saveOrUpdateConfig(request, 1L);
     }
 
     @Test
@@ -52,15 +60,15 @@ class TournamentScoringConfigControllerTest {
         TournamentScoringConfigDTO expected =
                 new TournamentScoringConfigDTO();
 
-        when(configService.getConfigByTournament(tournamentId))
-                .thenReturn(expected);
+        when(configService.getConfigByTournament(tournamentId, 1L))
+        	.thenReturn(expected);
 
         ResponseEntity<TournamentScoringConfigDTO> response =
-                configController.getConfigByTournament(tournamentId);
+                configController.getConfigByTournament(tournamentId, principal);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertSame(expected, response.getBody());
 
-        verify(configService).getConfigByTournament(tournamentId);
+        verify(configService).getConfigByTournament(tournamentId, 1L);
     }
 }

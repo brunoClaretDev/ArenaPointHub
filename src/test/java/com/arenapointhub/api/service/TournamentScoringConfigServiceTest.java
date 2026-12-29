@@ -51,8 +51,8 @@ class TournamentScoringConfigServiceTest {
         TournamentScoringConfig savedConfig = new TournamentScoringConfig();
         savedConfig.setId(10L);
 
-        when(tournamentRepository.findById(1L))
-                .thenReturn(Optional.of(tournament));
+        when(tournamentRepository.findByIdAndAdministrator_Id(1L, 1L))
+        	.thenReturn(Optional.of(tournament));
 
         when(configRepository.findByTournamentId(1L))
                 .thenReturn(Optional.empty());
@@ -61,7 +61,7 @@ class TournamentScoringConfigServiceTest {
                 .thenReturn(savedConfig);
 
         TournamentScoringConfigDTO response =
-                configService.saveOrUpdateConfig(dto);
+        		configService.saveOrUpdateConfig(dto, 1L);
 
         assertEquals(10L, response.getId());
         assertEquals(1L, response.getTournamentId());
@@ -72,7 +72,8 @@ class TournamentScoringConfigServiceTest {
         assertEquals(10, response.getPointsChampion());
         assertEquals(5, response.getPointsRunnerUp());
 
-        verify(tournamentRepository).findById(1L);
+        verify(tournamentRepository)
+        .findByIdAndAdministrator_Id(1L, 1L);
         verify(configRepository).findByTournamentId(1L);
         verify(configRepository).save(any(TournamentScoringConfig.class));
     }
@@ -87,8 +88,8 @@ class TournamentScoringConfigServiceTest {
         TournamentScoringConfigDTO dto = createConfigDTO();
         dto.setPointsChampion(20);
 
-        when(tournamentRepository.findById(1L))
-                .thenReturn(Optional.of(tournament));
+        when(tournamentRepository.findByIdAndAdministrator_Id(1L, 1L))
+        	.thenReturn(Optional.of(tournament));
 
         when(configRepository.findByTournamentId(1L))
                 .thenReturn(Optional.of(existingConfig));
@@ -97,7 +98,7 @@ class TournamentScoringConfigServiceTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         TournamentScoringConfigDTO response =
-                configService.saveOrUpdateConfig(dto);
+        		configService.saveOrUpdateConfig(dto, 1L);
 
         assertEquals(20L, response.getId());
         assertEquals(20, response.getPointsChampion());
@@ -128,8 +129,12 @@ class TournamentScoringConfigServiceTest {
         dto.setPoints8thPlace(28);
         dto.setPoints9thAndBeyond(29);
 
-        when(tournamentRepository.findById(1L)).thenReturn(Optional.of(tournament));
-        when(configRepository.findByTournamentId(1L)).thenReturn(Optional.empty());
+        when(tournamentRepository.findByIdAndAdministrator_Id(1L, 1L))
+        	.thenReturn(Optional.of(tournament));
+        
+        when(configRepository.findByTournamentId(1L))
+        	.thenReturn(Optional.empty());
+        
         when(configRepository.save(any(TournamentScoringConfig.class)))
                 .thenAnswer(invocation -> {
                     TournamentScoringConfig saved = invocation.getArgument(0);
@@ -137,7 +142,7 @@ class TournamentScoringConfigServiceTest {
                     return saved;
                 });
 
-        configService.saveOrUpdateConfig(dto);
+        configService.saveOrUpdateConfig(dto, 1L);
 
         ArgumentCaptor<TournamentScoringConfig> captor =
                 ArgumentCaptor.forClass(TournamentScoringConfig.class);
@@ -170,11 +175,12 @@ class TournamentScoringConfigServiceTest {
         TournamentScoringConfig config =
                 createScoringConfig(10L, tournament);
 
-        when(configRepository.findByTournamentId(1L))
+        when(configRepository
+                .findByTournament_IdAndTournament_Administrator_Id(1L, 1L))
                 .thenReturn(Optional.of(config));
 
         TournamentScoringConfigDTO response =
-                configService.getConfigByTournament(1L);
+        		configService.getConfigByTournament(1L, 1L);
 
         assertEquals(10L, response.getId());
         assertEquals(1L, response.getTournamentId());
@@ -199,7 +205,8 @@ class TournamentScoringConfigServiceTest {
         assertEquals(1, response.getPoints8thPlace());
         assertEquals(0, response.getPoints9thAndBeyond());
 
-        verify(configRepository).findByTournamentId(1L);
+        verify(configRepository)
+        .findByTournament_IdAndTournament_Administrator_Id(1L, 1L);
     }
 
     @Test
@@ -209,7 +216,7 @@ class TournamentScoringConfigServiceTest {
 
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> configService.getConfigByTournament(1L)
+                () -> configService.getConfigByTournament(1L, 1L)
         );
 
         assertEquals(
@@ -227,7 +234,7 @@ class TournamentScoringConfigServiceTest {
 
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> configService.saveOrUpdateConfig(dto)
+                () -> configService.saveOrUpdateConfig(dto, 1L)
         );
 
         assertEquals(
@@ -235,7 +242,30 @@ class TournamentScoringConfigServiceTest {
                 exception.getMessage()
         );
 
-        verify(tournamentRepository).findById(1L);
+        verify(tournamentRepository)
+        .findByIdAndAdministrator_Id(1L, 1L);
+    }
+    
+    @Test
+    void shouldNotSaveScoringConfigForTournamentOwnedByAnotherAdministrator() {
+        TournamentScoringConfigDTO dto = createConfigDTO();
+
+        when(tournamentRepository.findByIdAndAdministrator_Id(1L, 2L))
+                .thenReturn(Optional.empty());
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> configService.saveOrUpdateConfig(dto, 2L));
+
+        assertEquals(
+                "Torneio não encontrado com ID: 1",
+                exception.getMessage());
+
+        verify(tournamentRepository)
+                .findByIdAndAdministrator_Id(1L, 2L);
+
+        verify(configRepository, org.mockito.Mockito.never())
+                .save(any(TournamentScoringConfig.class));
     }
 
     private TournamentScoringConfigDTO createConfigDTO() {

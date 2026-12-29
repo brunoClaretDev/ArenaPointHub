@@ -1,3 +1,4 @@
+
 package com.arenapointhub.api.service;
 
 import org.springframework.stereotype.Service;
@@ -16,24 +17,33 @@ public class TournamentScoringConfigService {
     private final TournamentScoringConfigRepository configRepository;
     private final TournamentRepository tournamentRepository;
 
-    public TournamentScoringConfigService(TournamentScoringConfigRepository configRepository, 
-                                          TournamentRepository tournamentRepository) {
+    public TournamentScoringConfigService(
+            TournamentScoringConfigRepository configRepository,
+            TournamentRepository tournamentRepository) {
         this.configRepository = configRepository;
         this.tournamentRepository = tournamentRepository;
     }
 
     @Transactional
-    public TournamentScoringConfigDTO saveOrUpdateConfig(TournamentScoringConfigDTO dto) {
-        Tournament tournament = tournamentRepository.findById(dto.getTournamentId())
-                .orElseThrow(() -> new BusinessException("Torneio não encontrado com ID: " + dto.getTournamentId()));
+    public TournamentScoringConfigDTO saveOrUpdateConfig(
+            TournamentScoringConfigDTO dto,
+            Long administratorId) {
 
-        TournamentScoringConfig config = configRepository.findByTournamentId(dto.getTournamentId())
+        Tournament tournament = tournamentRepository
+                .findByIdAndAdministrator_Id(
+                        dto.getTournamentId(),
+                        administratorId)
+                .orElseThrow(() -> new BusinessException(
+                        "Torneio não encontrado com ID: "
+                                + dto.getTournamentId()));
+
+        TournamentScoringConfig config = configRepository
+                .findByTournamentId(dto.getTournamentId())
                 .orElse(new TournamentScoringConfig());
 
         config.setTournament(tournament);
         config.setSystemType(dto.getSystemType());
 
-        // Atribuindo os pontos do modelo Clássico
         config.setPointsGroupStageLoser(dto.getPointsGroupStageLoser());
         config.setPointsRoundOf32Loser(dto.getPointsRoundOf32Loser());
         config.setPointsRoundOf16Loser(dto.getPointsRoundOf16Loser());
@@ -42,7 +52,6 @@ public class TournamentScoringConfigService {
         config.setPointsRunnerUp(dto.getPointsRunnerUp());
         config.setPointsChampion(dto.getPointsChampion());
 
-        // Atribuindo os pontos do modelo Por Colocação
         config.setPoints1stPlace(dto.getPoints1stPlace());
         config.setPoints2ndPlace(dto.getPoints2ndPlace());
         config.setPoints3rdPlace(dto.getPoints3rdPlace());
@@ -54,17 +63,26 @@ public class TournamentScoringConfigService {
         config.setPoints9thAndBeyond(dto.getPoints9thAndBeyond());
 
         TournamentScoringConfig saved = configRepository.save(config);
-        
+
         dto.setId(saved.getId());
+
         return dto;
     }
 
     @Transactional(readOnly = true)
-    public TournamentScoringConfigDTO getConfigByTournament(Long tournamentId) {
-        TournamentScoringConfig config = configRepository.findByTournamentId(tournamentId)
-                .orElseThrow(() -> new BusinessException("Configuração de pontuação não encontrada para este torneio."));
+    public TournamentScoringConfigDTO getConfigByTournament(
+            Long tournamentId,
+            Long administratorId) {
+
+        TournamentScoringConfig config = configRepository
+                .findByTournament_IdAndTournament_Administrator_Id(
+                        tournamentId,
+                        administratorId)
+                .orElseThrow(() -> new BusinessException(
+                        "Configuração de pontuação não encontrada para este torneio."));
 
         TournamentScoringConfigDTO dto = new TournamentScoringConfigDTO();
+
         dto.setId(config.getId());
         dto.setTournamentId(config.getTournament().getId());
         dto.setSystemType(config.getSystemType());
