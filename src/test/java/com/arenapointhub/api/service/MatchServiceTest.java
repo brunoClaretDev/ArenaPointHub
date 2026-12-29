@@ -2162,6 +2162,112 @@ class MatchServiceTest {
         verify(matchRepository, never()).save(any(Match.class));
     }
     
+    @Test
+    void shouldUpdateMatchScheduleWithoutConflictingWithItself() {
+        Player player1 = createPlayer(1L, "Player 1");
+        Player player2 = createPlayer(2L, "Player 2");
+
+        Match match = createMatch(
+                10L,
+                category,
+                player1,
+                player2,
+                MatchPhase.GROUP,
+                MatchStatus.SCHEDULED,
+                0,
+                0);
+
+        match.setTableOrCourt("Mesa 1");
+        match.setScheduledTime("10:00");
+
+        MatchRequestDTO dto = createMatchRequest(
+                CATEGORY_ID,
+                1L,
+                2L);
+
+        dto.setTableOrCourt("Mesa 2");
+        dto.setScheduledTime("11:00");
+
+        mockMatchLookup(10L, match);
+
+        when(matchRepository
+                .existsByTableOrCourtAndScheduledTimeAndStatusNotExcludingMatch(
+                        10L,
+                        "Mesa 2",
+                        "11:00",
+                        MatchStatus.CANCELED))
+                .thenReturn(false);
+
+        when(matchRepository.existsByPlayerBusyExcludingMatch(
+                10L,
+                1L,
+                2L,
+                "11:00",
+                MatchStatus.CANCELED))
+                .thenReturn(false);
+
+        mockMatchSave();
+
+        MatchResponseDTO response =
+                matchService.updateMatch(
+                        10L,
+                        dto,
+                        ADMINISTRATOR_ID);
+
+        assertEquals("Mesa 2", response.getTableOrCourt());
+        assertEquals("11:00", response.getScheduledTime());
+
+        verify(matchRepository).save(match);
+    }
+    
+    @Test
+    void shouldNotUpdateMatchScheduleWhenCourtIsOccupied() {
+        Player player1 = createPlayer(1L, "Player 1");
+        Player player2 = createPlayer(2L, "Player 2");
+
+        Match match = createMatch(
+                10L,
+                category,
+                player1,
+                player2,
+                MatchPhase.GROUP,
+                MatchStatus.SCHEDULED,
+                0,
+                0);
+
+        match.setTableOrCourt("Mesa 1");
+        match.setScheduledTime("10:00");
+
+        MatchRequestDTO dto = createMatchRequest(
+                CATEGORY_ID,
+                1L,
+                2L);
+
+        dto.setTableOrCourt("Mesa 2");
+        dto.setScheduledTime("11:00");
+
+        mockMatchLookup(10L, match);
+
+        when(matchRepository
+                .existsByTableOrCourtAndScheduledTimeAndStatusNotExcludingMatch(
+                        10L,
+                        "Mesa 2",
+                        "11:00",
+                        MatchStatus.CANCELED))
+                .thenReturn(true);
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> matchService.updateMatch(
+                        10L,
+                        dto,
+                        ADMINISTRATOR_ID));
+
+        assertTrue(exception.getMessage().contains("já está ocupada"));
+
+        verify(matchRepository, never()).save(any(Match.class));
+    }
+    
     private void mockAvailableSchedule() {
         when(matchRepository.existsByTableOrCourtAndScheduledTimeAndStatusNot(
                 "Mesa 1",

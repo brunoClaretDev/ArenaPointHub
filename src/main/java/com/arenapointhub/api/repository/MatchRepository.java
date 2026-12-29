@@ -95,4 +95,38 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     
     boolean existsByCategory_Tournament_Id(Long tournamentId);
     
+    @Query("""
+            SELECT COUNT(m) > 0
+            FROM Match m
+            WHERE m.id <> :matchId
+              AND m.tableOrCourt = :tableOrCourt
+              AND m.scheduledTime = :scheduledTime
+              AND m.status <> :status
+            """)
+    boolean existsByTableOrCourtAndScheduledTimeAndStatusNotExcludingMatch(
+            @Param("matchId") Long matchId,
+            @Param("tableOrCourt") String tableOrCourt,
+            @Param("scheduledTime") String scheduledTime,
+            @Param("status") MatchStatus status);
+
+    @Query("""
+            SELECT COUNT(m) > 0
+            FROM Match m
+            WHERE m.id <> :matchId
+              AND (
+                  m.player1.id = :p1Id
+                  OR m.player2.id = :p1Id
+                  OR m.player1.id = :p2Id
+                  OR m.player2.id = :p2Id
+              )
+              AND m.scheduledTime = :scheduledTime
+              AND m.status <> :status
+            """)
+    boolean existsByPlayerBusyExcludingMatch(
+            @Param("matchId") Long matchId,
+            @Param("p1Id") Long player1Id,
+            @Param("p2Id") Long player2Id,
+            @Param("scheduledTime") String scheduledTime,
+            @Param("status") MatchStatus status);
+    
 }

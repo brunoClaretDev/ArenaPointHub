@@ -380,13 +380,66 @@ public class MatchService {
         }
 
         Match match = findMatch(id, administratorId);
+
         ensureMatchCanBeEdited(match);
         ensureWalkoverUsesDedicatedFlow(dto.getStatus());
-        
+
         if (dto.getStatus() != null) {
             ensureValidStatusTransition(
                     match.getStatus(),
                     dto.getStatus());
+        }
+
+        String tableOrCourt = dto.getTableOrCourt() != null
+                ? dto.getTableOrCourt()
+                : match.getTableOrCourt();
+
+        String scheduledTime = dto.getScheduledTime() != null
+                ? dto.getScheduledTime()
+                : match.getScheduledTime();
+
+        boolean scheduleWasUpdated = dto.getTableOrCourt() != null
+                || dto.getScheduledTime() != null;
+
+        if (scheduleWasUpdated
+                && tableOrCourt != null
+                && scheduledTime != null) {
+
+            boolean courtOccupied = matchRepository
+                    .existsByTableOrCourtAndScheduledTimeAndStatusNotExcludingMatch(
+                            id,
+                            tableOrCourt,
+                            scheduledTime,
+                            MatchStatus.CANCELED);
+
+            if (courtOccupied) {
+                throw new BusinessException(
+                        "A mesa/quadra '" + tableOrCourt
+                        + "' já está ocupada no horário "
+                        + scheduledTime);
+            }
+
+            boolean playersBusy = matchRepository
+                    .existsByPlayerBusyExcludingMatch(
+                            id,
+                            match.getPlayer1().getId(),
+                            match.getPlayer2().getId(),
+                            scheduledTime,
+                            MatchStatus.CANCELED);
+
+            if (playersBusy) {
+                throw new BusinessException(
+                        "Um dos jogadores já possui partida agendada no horário "
+                        + scheduledTime);
+            }
+        }
+
+        if (dto.getTableOrCourt() != null) {
+            match.setTableOrCourt(dto.getTableOrCourt());
+        }
+
+        if (dto.getScheduledTime() != null) {
+            match.setScheduledTime(dto.getScheduledTime());
         }
 
         boolean scoreWasUpdated = dto.getScorePlayer1() != null
@@ -406,15 +459,14 @@ public class MatchService {
                 && match.getStatus() == MatchStatus.SCHEDULED) {
             match.setStatus(MatchStatus.IN_PROGRESS);
         }
-		
-		if (match.getScorePlayer1() < 0
-		        || match.getScorePlayer2() < 0) {
-		    throw new BusinessException(
-		            "Os placares não podem ser negativos.");
-		}
-		
-		if (match.getStatus() == MatchStatus.FINISHED) {
 
+        if (match.getScorePlayer1() < 0
+                || match.getScorePlayer2() < 0) {
+            throw new BusinessException(
+                    "Os placares não podem ser negativos.");
+        }
+
+        if (match.getStatus() == MatchStatus.FINISHED) {
             validateFinishedScore(
                     match,
                     match.getScorePlayer1(),
@@ -426,7 +478,6 @@ public class MatchService {
         if (updatedMatch.getStatus() == MatchStatus.FINISHED) {
             updateCategoryChampionIfFinalMatch(updatedMatch);
             advanceWinnerToNextRound(updatedMatch);
-
             checkAndDistributePointsIfFinalFinished(updatedMatch);
         }
 
