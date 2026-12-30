@@ -338,6 +338,25 @@ class MatchRepositoryTest {
         assertEquals(category1.getId(), matches.get(0).getCategory().getId());
         assertEquals(player.getId(), matches.get(0).getPlayer1().getId());
     }
+    
+    @Test
+    void shouldIncrementVersionWhenMatchIsUpdated() {
+        Category savedCategory = createSavedCategory("match-version-test");
+
+        Match match = new Match();
+        match.setCategory(savedCategory);
+        match.setStatus(MatchStatus.SCHEDULED);
+
+        Match savedMatch = matchRepository.saveAndFlush(match);
+
+        assertEquals(0L, savedMatch.getVersion());
+
+        savedMatch.setStatus(MatchStatus.IN_PROGRESS);
+
+        Match updatedMatch = matchRepository.saveAndFlush(savedMatch);
+
+        assertEquals(1L, updatedMatch.getVersion());
+    }
 
     private Category createSavedCategory(String username) {
         Administrator administrator = new Administrator();

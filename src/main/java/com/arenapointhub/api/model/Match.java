@@ -13,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "matches")
@@ -21,6 +22,10 @@ public class Match {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+    
+    @Version
+    @Column(nullable = false)
+    private Long version = 0L;
 
     @ManyToOne
     @JoinColumn(name = "category_id", nullable = false)
@@ -70,6 +75,10 @@ public class Match {
 
     public void setId(Long id) {
         this.id = id;
+    }
+    
+    public Long getVersion() {
+        return version;
     }
 
     public Category getCategory() {
