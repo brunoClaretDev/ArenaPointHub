@@ -618,6 +618,33 @@ class GlobalRankingServiceTest {
         verify(rankingRepository, never())
                 .save(any(PlayerGlobalRanking.class));
     }
+    
+    @Test
+    void shouldNotDistributePointsWhenCategoryBelongsToAnotherTournament() {
+        Tournament tournament = createTournament(1L);
+        Category category = createCategory(2L, createTournament(2L));
+        Player player = createPlayer(1L, "Player");
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> globalRankingService.distributeTournamentPoints(
+                        tournament,
+                        category,
+                        Map.of(player, 1)
+                )
+        );
+
+        assertEquals(
+                "A categoria informada não pertence ao torneio selecionado.",
+                exception.getMessage()
+        );
+
+        verify(scoringConfigRepository, never())
+                .findByTournamentId(any(Long.class));
+
+        verify(rankingRepository, never())
+                .save(any(PlayerGlobalRanking.class));
+    }
 
     private void mockScoringConfig(TournamentScoringConfig config) {
         when(scoringConfigRepository.findByTournamentId(1L))

@@ -38,7 +38,13 @@ public class GlobalRankingService {
             Tournament tournament,
             Category category,
             Map<Player, Integer> playerPositions) {
-
+    	
+        if (category.getTournament() == null
+                || !category.getTournament().getId().equals(tournament.getId())) {
+            throw new BusinessException(
+                    "A categoria informada não pertence ao torneio selecionado.");
+        }
+    	
     	if (category.isRankingProcessed()) {
     	    return;
     	}
