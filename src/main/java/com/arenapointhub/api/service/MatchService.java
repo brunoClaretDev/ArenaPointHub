@@ -356,6 +356,7 @@ public class MatchService {
         dto.setScorePlayer2(entity.getScorePlayer2());
         dto.setStatus(entity.getStatus());
         dto.setPhase(entity.getPhase());
+        dto.setVersion(entity.getVersion());
 
         return dto;
     }

@@ -16,6 +16,7 @@ public class MatchResponseDTO {
     private Integer scorePlayer2;
     private MatchStatus status;
     private MatchPhase phase;
+    private Long version;
 
     public MatchResponseDTO() {
     }
@@ -106,5 +107,13 @@ public class MatchResponseDTO {
 
     public void setPhase(MatchPhase phase) {
         this.phase = phase;
+    }
+    
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
     }
 }
