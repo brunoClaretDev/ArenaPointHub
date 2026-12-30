@@ -20,6 +20,7 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "categories")
@@ -28,6 +29,10 @@ public class Category {
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
+    
+	@Version
+    @Column(nullable = false)
+    private Long version = 0L;
 
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "tournament_id", nullable = false)
@@ -97,7 +102,11 @@ public class Category {
 	public void setId(Long id) {
 		this.id = id;
 	}
-
+	
+    public Long getVersion() {
+        return version;
+    }
+	
 	public Tournament getTournament() {
 		return tournament;
 	}
